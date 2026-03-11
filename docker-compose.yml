@@ -1,0 +1,40 @@
+version: "3.8"
+
+services:
+  backend:
+    build: ./server
+    container_name: rabbitai-backend
+    expose:
+      - "4000"
+    env_file:
+      - ./server/.env
+    restart: unless-stopped
+    networks:
+      - rabbitai-net
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:4000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        # Empty string → VITE_API_URL is "" → App.jsx uses relative paths
+        # → nginx proxy handles /api/* internally. No localhost hardcoding.
+        VITE_API_URL: ""
+    container_name: rabbitai-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - rabbitai-net
+
+networks:
+  rabbitai-net:
+    driver: bridge
